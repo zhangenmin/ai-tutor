@@ -1,0 +1,24 @@
+# ===== 环境与敏感配置（禁止提交） =====
+.env
+.env.*
+!.env.example
+*.local
+
+# ===== 后端 =====
+backend/**/target/
+backend/logs/
+*.log
+*.hprof
+
+# ===== 前端 =====
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.tsbuildinfo
+
+# ===== IDE / 系统 =====
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
