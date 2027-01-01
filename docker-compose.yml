@@ -1,0 +1,58 @@
+name: ai-tutor
+
+# 启动前请先执行：cp .env.example .env，并修改其中的密码占位值
+# 所有端口仅绑定到宿主机 127.0.0.1，避免直接暴露到公网
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ai-tutor-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ai_tutor}
+      POSTGRES_USER: ${POSTGRES_USER:-ai_tutor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 中配置 POSTGRES_PASSWORD}
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ai-tutor-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - ai-tutor-net
+
+  minio:
+    # 说明：MinIO 官方 minio/minio 镜像已不再发布，这里使用 Docker Hub 认证发布方
+    # Elestio 维护的 MinIO 镜像（内置 MinIO RELEASE.2025-09-07T16-13-09Z）。
+    image: elestio/minio:latest
+    container_name: ai-tutor-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?请在 .env 中配置 MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?请在 .env 中配置 MINIO_ROOT_PASSWORD}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - ai-tutor-minio-data:/data
+    networks:
+      - ai-tutor-net
+
+volumes:
+  ai-tutor-postgres-data:
+    name: ai-tutor-postgres-data
+  ai-tutor-minio-data:
+    name: ai-tutor-minio-data
+
+networks:
+  ai-tutor-net:
+    name: ai-tutor-net
+    driver: bridge

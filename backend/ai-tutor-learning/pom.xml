@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.aitutor</groupId>
+        <artifactId>ai-tutor-backend</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>ai-tutor-learning</artifactId>
+    <name>ai-tutor-learning</name>
+    <description>学习业务域模块（骨架）：后续承载科目、知识点、题库、作业、错题本、学习报告</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.aitutor</groupId>
+            <artifactId>ai-tutor-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.aitutor</groupId>
+            <artifactId>ai-tutor-student</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+    </dependencies>
+</project>

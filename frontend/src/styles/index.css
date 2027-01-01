@@ -1,0 +1,150 @@
+/* =====================================================================
+   AI Tutor 全局样式与设计变量
+   设计方向：简洁、现代、可信赖的教育产品风格（靛蓝主色 + 暖琥珀点缀）
+   ===================================================================== */
+
+:root {
+  color-scheme: light;
+
+  --brand-600: #4f46e5;
+  --brand-500: #6366f1;
+  --brand-50: #eef2ff;
+  --brand-100: #e0e7ff;
+  --accent-500: #f59e0b;
+  --success-600: #059669;
+  --success-50: #ecfdf5;
+  --danger-600: #e11d48;
+  --danger-50: #fff1f2;
+
+  --ink-900: #0f172a;
+  --ink-700: #334155;
+  --ink-500: #64748b;
+  --ink-400: #94a3b8;
+
+  --line: #e8ecf5;
+  --surface: #ffffff;
+  --canvas: #f5f7fb;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --shadow-card: 0 10px 30px rgba(15, 23, 42, 0.05);
+
+  --sidebar-width: 236px;
+  --sidebar-collapsed-width: 76px;
+  --header-height: 76px;
+
+  /* Element Plus 主题变量覆盖 */
+  --el-color-primary: #4f46e5;
+  --el-color-primary-light-3: #7c7ff0;
+  --el-color-primary-light-5: #a5a7f5;
+  --el-color-primary-light-7: #cdcffa;
+  --el-color-primary-light-8: #e0e1fc;
+  --el-color-primary-light-9: #f0f1fe;
+  --el-color-primary-dark-2: #3f37c9;
+  --el-border-radius-base: 10px;
+  --el-text-color-primary: #0f172a;
+  --el-text-color-regular: #334155;
+  --el-border-color-lighter: #eef2f7;
+  --el-fill-color-light: #f8f9fc;
+  --el-font-family: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', system-ui,
+    -apple-system, 'Segoe UI', sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink-700);
+  font-family: var(--el-font-family);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+img,
+svg {
+  display: block;
+}
+
+::selection {
+  background: rgba(99, 102, 241, 0.18);
+}
+
+/* 细滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 移动端抽屉菜单：去掉 Element Plus 默认内边距 */
+.mobile-drawer .el-drawer__body {
+  padding: 0;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+/* 页面切换过渡 */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* 键盘可访问性 */
+:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

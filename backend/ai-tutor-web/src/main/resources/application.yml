@@ -1,0 +1,111 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: ai-tutor-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  # 本地开发时自动读取仓库根目录的 .env（与 docker compose 共用同一份配置）；
+  # 依次尝试当前目录、上级目录、上上级目录，均不存在时忽略，改用系统环境变量。
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:${POSTGRES_PORT:5432}}/${POSTGRES_DB:ai_tutor}
+    username: ${POSTGRES_USER:ai_tutor}
+    password: ${POSTGRES_PASSWORD:}
+    hikari:
+      pool-name: AiTutorHikariPool
+      minimum-idle: 2
+      maximum-pool-size: 10
+      connection-timeout: 10000
+      validation-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  flyway:
+    enabled: true
+    # 迁移脚本唯一来源为仓库根目录 sql/migration，由 Maven 在构建时复制到 classpath:db/migration
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    encoding: UTF-8
+  jackson:
+    time-zone: UTC
+    default-property-inclusion: non_null
+    deserialization:
+      fail-on-unknown-properties: false
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /swagger-ui.html
+  default-produces-media-type: application/json
+
+ai-tutor:
+  version: 1.0.0
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5174}
+  security:
+    jwt:
+      # 仅从环境变量读取，缺失或不足 32 字节时 JwtTokenProvider 启动即失败
+      secret: ${JWT_SECRET:}
+      issuer: ${JWT_ISSUER:ai-tutor}
+      expire-minutes: ${JWT_EXPIRE_MINUTES:120}
+  ai:
+    enabled: ${AI_ENABLED:false}
+    provider: ${AI_PROVIDER:}
+    base-url: ${AI_BASE_URL:}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:60}
+    temperature: ${AI_TEMPERATURE:0.7}
+  file:
+    minio:
+      endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+      access-key: ${MINIO_ROOT_USER:}
+      secret-key: ${MINIO_ROOT_PASSWORD:}
+      bucket: ${MINIO_BUCKET:ai-tutor}
+      presign-expiry-seconds: ${MINIO_PRESIGN_EXPIRY_SECONDS:3600}
+  logging:
+    path: ${LOG_PATH:logs}
+
+logging:
+  level:
+    root: INFO
+    com.aitutor: INFO
+    # 需要排查 SQL 时可设置环境变量 MAPPER_LOG_LEVEL=DEBUG
+    com.aitutor.system.mapper: ${MAPPER_LOG_LEVEL:INFO}
+    com.aitutor.student.mapper: ${MAPPER_LOG_LEVEL:INFO}
+    com.aitutor.learning.mapper: ${MAPPER_LOG_LEVEL:INFO}

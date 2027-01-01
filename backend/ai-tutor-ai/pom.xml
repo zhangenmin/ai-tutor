@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.aitutor</groupId>
+        <artifactId>ai-tutor-backend</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>ai-tutor-ai</artifactId>
+    <name>ai-tutor-ai</name>
+    <description>AI 能力模块（骨架）：统一模型接入配置，后续承载智能出题、批改、学情分析</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.aitutor</groupId>
+            <artifactId>ai-tutor-common</artifactId>
+        </dependency>
+    </dependencies>
+</project>
