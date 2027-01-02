@@ -1,15 +1,15 @@
-# 架构设计（第一阶段底座 + 第二阶段 P0-1 / P0-2 / P0-3）
+# 架构设计（第一阶段底座 + 第二阶段 P0-1 至 P0-5）
 
-> 第二阶段 P0-1 接入了**前端登录认证**（登录页、路由守卫、401 统一处理、退出登录）、**学生档案真实 CRUD** 与**系统设置**账号/租户/角色展示；P0-2 在 `ai-tutor-learning` 落地**科目管理**与**多级知识点树管理**（Flyway V3/V4、11 组受保护接口、Testcontainers 集成测试）并替换对应前端占位页为真实 API 页面；P0-3 落地**基础题库管理**（Flyway V5 五表、教师端 CRUD/版本发布归档/版本历史、学生端只读脱敏接口、`@PreAuthorize` 角色隔离、知识点删除保护接入题目引用 Guard、前端 `/ai-question` 题库管理真实页面）。模块依赖、请求链路、多租户与日志设计保持第一阶段方案；第 1、2、3、4、6、7、11、12、13、14、15 节已同步 P0-3 增量。
+> 第二阶段 P0-1 接入了**前端登录认证**（登录页、路由守卫、401 统一处理、退出登录）、**学生档案真实 CRUD** 与**系统设置**账号/租户/角色展示；P0-2 在 `ai-tutor-learning` 落地**科目管理**与**多级知识点树管理**（Flyway V3/V4、11 组受保护接口、Testcontainers 集成测试）并替换对应前端占位页为真实 API 页面；P0-3 落地**基础题库管理**（Flyway V5 五表、教师端 CRUD/版本发布归档/版本历史、学生端只读脱敏接口、`@PreAuthorize` 角色隔离、知识点删除保护接入题目引用 Guard、前端 `/ai-question` 题库管理真实页面）。模块依赖、请求链路、多租户与日志设计保持第一阶段方案；P0-4 已实现作业布置、提交与人工批改，P0-5 已实现错题本，集成验收待完成。
 
 ## 1. 目标与边界
 
 第一阶段交付一个**可运行、可扩展、边界清晰**的教辅系统底座：
 
 - 后端采用 Maven 多模块，把通用能力、系统域、学生域、学习域、AI 域、文件域与启动模块解耦；
-- 前端采用 Vue 3 技术栈，搭建后台布局与首页演示页面，为后续业务页面提供统一壳层；第二阶段 P0-1 起接入真实登录、学生档案与系统设置页面，P0-2 起接入真实科目管理与知识点管理页面，P0-3 起接入真实题库管理页面（`/ai-question`）；
+- 前端采用 Vue 3 技术栈，搭建后台布局与首页演示页面，为后续业务页面提供统一壳层；第二阶段 P0-1 起接入真实登录、学生档案与系统设置页面，P0-2 起接入真实科目管理与知识点管理页面，P0-3 起接入真实题库管理页面（`/ai-question`），P0-4 接入教师作业管理与学生我的作业，P0-5 接入错题本；
 - 基础设施通过 Docker Compose 提供 PostgreSQL 与 MinIO，数据持久化、配置不入库；
-- 不提前实现完整 AI 功能、Redis、LangGraph、多 Agent；业务表按阶段交付，P0-2 新增 `subject` 与 `knowledge_point`，P0-3 新增题库五表 `question`、`question_version`、`question_option`、`question_answer`、`question_knowledge_point`；作业、错题本、学习报告等后续表不预建。AI 自动组题留待第三阶段接入 `ai-tutor-ai`，本期不实现 AI 出题、作业、错题本、自动判分，学生端不提供作答/判分接口。
+- 不提前实现完整 AI 功能、Redis、LangGraph、多 Agent；业务表按阶段交付，P0-2 新增 `subject` 与 `knowledge_point`，P0-3 新增题库五表 `question`、`question_version`、`question_option`、`question_answer`、`question_knowledge_point`；P0-4 通过 V6 增加作业四表，P0-5 通过 V7 增加错题与复习两表。学习报告与 AI 出题、自动判分仍待后续阶段实现。
 
 ## 2. 总体架构
 
@@ -63,7 +63,7 @@ flowchart LR
 | `ai-tutor-common` | 通用基础设施 | `ApiResponse` / `PageResponse` / `ResultCode`、`BusinessException`、`GlobalExceptionHandler`、`TraceIdFilter`、`TenantContext`、`ModuleDescriptor`、`MybatisPlusConfig`、`AuditMetaObjectHandler` | Spring Web、Validation、Security Core、MyBatis-Plus |
 | `ai-tutor-system` | 系统与认证域 | `SysTenant` / `SysUser` 实体与 Mapper、`JwtProperties` / `JwtTokenProvider` / `JwtAuthenticationFilter`、`SecurityConfig`、`RestAuthenticationEntryPoint` / `RestAccessDeniedHandler`、`AuthService`、`AuthController` | common、Security、JJWT、springdoc |
 | `ai-tutor-student` | 学生档案域 | `Student` 实体、`StudentMapper`、`StudentRequest` / `StudentVo`、`StudentService`、`StudentController` | common、springdoc |
-| `ai-tutor-learning` | 学习业务域（P0-2 已落地科目与知识点，P0-3 已落地题库） | `EducationStage` / `QuestionType` / `QuestionStatus` 枚举；`Subject` / `KnowledgePoint` / `Question` / `QuestionVersion` / `QuestionOption` / `QuestionAnswer` / `QuestionKnowledgePoint` 实体与 Mapper；`JsonbMapTypeHandler`；科目/知识点/题库 DTO；`SubjectService`、`KnowledgePointService`（多级树组装、过滤保留祖先、移动循环检测、删除保护）、`QuestionService`（CRUD、五题型校验、版本发布/归档、版本历史、删除保护）、`StudentQuestionService`（仅已发布当前版本、脱敏只读，不注入 `QuestionAnswerMapper`）；`KnowledgePointReferenceGuard` 扩展点与 `QuestionKnowledgePointReferenceGuard` 实现、`QuestionReferenceGuard` 扩展点（为作业预留）；`SubjectController`、`KnowledgePointController`、`QuestionController`（`TENANT_ADMIN/TEACHER`）、`StudentQuestionController`（`STUDENT`）、`LearningModuleConfiguration` | common、springdoc |
+| `ai-tutor-learning` | 学习业务域（P0-2 科目与知识点，P0-3 题库，P0-4 作业，P0-5 错题） | `EducationStage` / `QuestionType` / `QuestionStatus` 枚举；`Subject` / `KnowledgePoint` / `Question` / `QuestionVersion` / `QuestionOption` / `QuestionAnswer` / `QuestionKnowledgePoint` 实体与 Mapper；`JsonbMapTypeHandler`；科目/知识点/题库 DTO；`SubjectService`、`KnowledgePointService`（多级树组装、过滤保留祖先、移动循环检测、删除保护）、`QuestionService`（CRUD、五题型校验、版本发布/归档、版本历史、删除保护）、`StudentQuestionService`（仅已发布当前版本、脱敏只读，不注入 `QuestionAnswerMapper`）；`KnowledgePointReferenceGuard` 扩展点与 `QuestionKnowledgePointReferenceGuard` 实现、`QuestionReferenceGuard` 扩展点与作业引用保护、`HomeworkService`、`StudentHomeworkService`、`WrongQuestionService`；`SubjectController`、`KnowledgePointController`、`QuestionController`（`TENANT_ADMIN/TEACHER`）、`StudentQuestionController`（`STUDENT`）、`LearningModuleConfiguration` | common、springdoc |
 | `ai-tutor-ai` | AI 能力域骨架 | `AiProperties`（`ai-tutor.ai.*` 配置绑定，默认关闭）、`AiModuleConfiguration`（仅输出 enabled/provider/model，不输出 API Key） | common |
 | `ai-tutor-file` | 文件存储域 | `MinioProperties`、`MinioClientFactory`、`MinioBucketInitializer`（`ApplicationRunner`）、`FileModuleConfiguration` | common、MinIO SDK、okhttp-jvm |
 | `ai-tutor-web` | 启动与装配模块 | `AiTutorApplication`（`scanBasePackages="com.aitutor"`、`@ConfigurationPropertiesScan("com.aitutor")`、`@MapperScan` 含 `com.aitutor.learning.mapper`）、`HealthController`、`OpenApiConfiguration`、`application.yml`、`logback-spring.xml`、单元测试与 Testcontainers 集成测试（认证、学生、科目、知识点、题库教师端/学生端、知识点与题目引用 Guard、角色权限、跨租户隔离）；打包 Flyway 脚本 | 全部 6 个内部模块、Security、Validation、springdoc、Flyway、PostgreSQL 驱动 |
@@ -183,7 +183,7 @@ HTTP 请求
 - **API 层**：`api/http.ts` 创建 Axios 实例（`baseURL = VITE_API_BASE_URL || '/api'`、15s 超时），请求拦截器自动附带 `Bearer` token，响应拦截器把网络/HTTP 错误归一化为 `ApiError(message, code, traceId)`；401 时统一清理本地会话，对非 `/auth/login`、`/auth/me` 的受保护接口触发 `main.ts` 注册的回调（清理 Pinia 并跳转登录页并带 `redirect`）；`request<T>()` 校验 `code === 200` 后解包 `data`。接口封装：`api/auth.ts`（登录/当前用户）、`api/students.ts`（学生 CRUD，不传 `tenant_id`）、`api/subjects.ts`（科目列表/选项/详情/新增/更新/启停/删除）、`api/knowledgePoints.ts`（知识点树/详情/父级/子级/新增/更新/排序/移动/删除）、`api/questions.ts`（教师端题目 CRUD/详情/发布/归档/版本历史/指定版本详情，不传 `tenant_id`）、`api/health.ts`。
 - **页面**：`LoginView.vue`（租户编码/用户名/密码登录，默认租户 `demo`）；`StudentListView.vue`（真实 `/api/students` 分页/关键词/年级/状态筛选、新增/编辑弹窗、删除二次确认、加载/重试/空状态）；`SubjectListView.vue`（真实 `/api/subjects` 分页列表、关键字/学段/年级/状态筛选、新增/编辑弹窗、学段与年级联动、启停开关、删除二次确认与 409 错误提示）；`KnowledgePointListView.vue`（启用科目下拉 `/api/subjects/options`、`/api/knowledge-points/tree` 多级树表格、年级/状态/关键字筛选、新增根/子知识点、编辑、移动（树选择，清空为根级，可填排序值）、删除确认与子节点/引用保护错误提示、空状态与无启用科目引导）；`AiQuestionView.vue`（题库管理 `/ai-question`，替换原"智能出题"占位页：顶部提示 AI 自动组题第三阶段接入；真实 `/api/questions` 分页表格，关键字/科目/题型/难度/年级/状态/知识点树筛选；新建/编辑动态题型表单覆盖单选/多选/判断/填空二维可接受答案/解答评分要点；详情弹窗展示答案/解析/评分标准/知识点及版本信息；版本历史弹窗与历史版本详情；发布/归档/删除二次确认与错误提示；无启用科目引导；移动端自适应无横向溢出）；`SettingsView.vue`（真实用户/租户/角色信息，修改密码入口标注"暂未实现"）；`DashboardView.vue` 除问候语与健康探活外仍为演示数据。工具 `utils/education.ts` 集中学段/年级/难度标签与范围映射；`utils/question.ts` 提供题型/状态选项与标签、答案摘要格式化与评分要点读取。
 - **图表**：`components/BaseChart.vue` 封装 ECharts 初始化、响应式 `ResizeObserver`、`option` 深度 watch 更新与卸载 `dispose`；首页趋势图（柱 + 折线双 Y 轴）与雷达图复用该组件。
-- **规划页**：P0-2 已将科目管理、知识点管理替换为真实页面，P0-3 将 `/ai-question` 从"智能出题"改为"题库管理"真实页面（路由路径与菜单入口保留，`menu.ts`/`router/index.ts`/首页快捷按钮文案同步更新）；剩余 3 个页面（作业批改、错题本、学习报告）继续复用 `components/ModulePlaceholder.vue`，展示标题、阶段、计划能力、所属后端模块与下一步说明，不提供伪交互。知识点拖动排序为后续增强，当前通过编辑/移动调整排序值与父级。AI 自动组题将在第三阶段接入 `ai-tutor-ai` 后放入题库管理页面。
+- **规划页**：P0-2 已将科目管理、知识点管理替换为真实页面，P0-3 将 `/ai-question` 从"智能出题"改为"题库管理"真实页面（路由路径与菜单入口保留，`menu.ts`/`router/index.ts`/首页快捷按钮文案同步更新）；学习报告页面继续复用 `components/ModulePlaceholder.vue`，展示标题、阶段、计划能力、所属后端模块与下一步说明，不提供伪交互。知识点拖动排序为后续增强，当前通过编辑/移动调整排序值与父级。AI 自动组题将在第三阶段接入 `ai-tutor-ai` 后放入题库管理页面。
 - **开发代理**：`vite.config.ts` 的 `/api` 代理移除浏览器 `Origin` 请求头，避免通过 `127.0.0.1:5174` 或局域网 IP 访问时写请求被后端 CORS 白名单（默认 `http://localhost:5174`）拒绝；后端 CORS 校验保持不变。
 - **视觉**：`styles/index.css` 定义靛蓝主色 `#4f46e5`、背景 `#f5f7fb`、圆角卡片与阴影，并覆盖 Element Plus 主题变量；响应式断点 1240 / 960 / 900 / 640px；支持 `prefers-reduced-motion` 与 `:focus-visible`。
 - **构建**：`npm run build` = `vue-tsc --noEmit -p tsconfig.app.json && vite build`；`manualChunks` 拆分 vue / element-plus / echarts / axios。
@@ -195,7 +195,7 @@ HTTP 请求
 1. 在对应模块 `pom.xml` 按需添加依赖（版本统一放父 POM `dependencyManagement`）。
 2. 新增 `entity` / `mapper` / `dto` / `service` / `controller`；实体继承审计与逻辑删除约定（参考 `Student`），业务表必须含 `tenant_id`。
 3. 在启动类 `@MapperScan` 中加入新的 mapper 包（或放入已扫描的包下）。
-4. 在仓库根 `sql/migration/` 新增下一个版本号脚本（当前已用到 V5，新脚本从 `V6__xxx.sql` 起）；`mvn package` 自动打包。
+4. 在仓库根 `sql/migration/` 新增下一个版本号脚本（当前已用到 V7，新脚本从 `V8__xxx.sql` 起）；`mvn package` 自动打包。
 5. 新增接口默认受 JWT 保护；公开接口需在 `SecurityConfig.PUBLIC_ENDPOINTS` 显式登记；需要角色隔离时在 Controller 上使用 `@PreAuthorize`（参考 `QuestionController` / `StudentQuestionController`）。
 6. 在 `package-info.java` / `ModuleDescriptor` 中更新模块说明；健康检查自动生效。
 7. 涉及答案/敏感内容隔离时，从 Service 层不注入敏感 Mapper，并使用专用脱敏 DTO，避免仅靠前端隐藏。
@@ -229,7 +229,7 @@ HTTP 请求
 | 题目采用“逻辑主体 + 不可变版本” | `question` 保存编码/科目/题型/整体状态，`question_version` 保存题干/难度/年级/版本状态；已发布版本不可原地改，编辑自动建新草稿，发布新版本时旧发布版本转 `ARCHIVED` 保留，满足版本历史与 AI 组题审计需求 |
 | 正确答案与选项隔离 | `question_option` 不存 `is_correct`，正确键保存在 `question_answer.answer_data.correctOptionKeys`；答案表与选项/题目主体隔离，客观题参考答案留空时由服务端统一生成，避免多处口径不一致 |
 | 学生端答案安全边界落在服务/DTO 层 | `StudentQuestionService` 不注入 `QuestionAnswerMapper` 且只返回 `StudentQuestionVo`；列表/详情脱敏由后端保证，不依赖前端隐藏；学生端只读已发布题目，作答/判分留待后续模块 |
-| 题目删除保护预留扩展点 | `QuestionReferenceGuard`（`referenceName()` + `countReferences(tenantId, questionId)`）通过 `ObjectProvider` 注入，删除题目时逐一检查，命中返回 409 `题目已被<名称>引用，无法删除`；本期无实现，作业模块接入时注册即可 |
+| 题目删除保护预留扩展点 | `QuestionReferenceGuard`（`referenceName()` + `countReferences(tenantId, questionId)`）通过 `ObjectProvider` 注入，删除题目时逐一检查，命中返回 409 `题目已被<名称>引用，无法删除`；P0-4 已接入作业引用保护 |
 | 题库权限使用 `@PreAuthorize` 角色隔离 | 教师端 `/api/questions/**` 限 `TENANT_ADMIN`、`TEACHER`，学生端 `/api/student/questions/**` 限 `STUDENT`；`PARENT` 等其余角色 403，未登录 401，复用既有 JWT `ROLE_{roleCode}` 映射，不引入新认证机制 |
 | 题目状态与版本状态共用枚举、独立流转 | 题目与版本均使用 `DRAFT/PUBLISHED/ARCHIVED`；同一题目最多一个已发布版本（部分唯一索引兜底），草稿最多一个由服务层保证；归档时未发布草稿及子表逻辑删除，发布记录保留 |
 | 题目答案结构化存储用 JSONB | `question_answer.answer_data` 使用 `JSONB` 对象存储按题型约定的结构化字段，兼顾五题型差异与后续自动判分/AI 组题扩展；服务端负责严格校验与规范化 |
@@ -255,3 +255,12 @@ HTTP 请求
 - **后端测试命令**：在 `backend/` 执行 `mvn clean package`（或 `mvn test`）；本机 Docker 需可用且能获取 `postgres:16-alpine` 镜像。P0-3 实测总计 58 个测试全部通过（原有 45 + 新增 13：教师端题库 8 + 学生端题库 3 + 知识点引用 Guard 1 + 题目引用 Guard 1）。
 - **前端构建与端到端**：`npm run build`（`vue-tsc --noEmit` + `vite build`）；浏览器端到端使用 Playwright Chromium 覆盖登录/退出、路由守卫、401 处理、学生 CRUD、系统设置"暂未实现"提示、科目 CRUD/筛选/启停/重复编码/删除保护、知识点三级树/新增子级/编辑/移动/筛选保留祖先/重复编码/删除保护/自底向上删除、题库空态/AI 第三阶段提示/客户端校验/单选与解答题创建/筛选与重置/发布/编辑已发布自动生成草稿/再发布/详情/版本历史与历史版本查看/重复编码 409/删除及桌面（1440×900）与移动端（390×844）无横向溢出（P0-3 脚本 `/tmp/opencode/browser-check/phase2-p03.mjs`，13 项检查通过；脚本尚未纳入仓库与 CI）。
 - **测试数据**：集成测试通过事务回滚，不污染数据库；E2E 创建的科目/知识点/题目及其版本、选项、答案、关联记录在验证后已物理清理并重置序列，数据库保持 V1/V2 种子状态（1 租户 / 1 用户 / 1 学生；0 科目 / 0 知识点 / 0 题目）。
+
+## 16. 作业归档与错题复习（P0-4/P0-5）
+
+- 教师 `HomeworkService.grade()` 在事务内锁定提交记录、保存逐题评分与提交状态，然后调用数据库归档函数。所有失分作答归档，归档数与期望不一致时抛错回滚。V7 迁移用同一函数回填历史已批改失分记录。
+- `WrongQuestionService` 以登录租户为查询边界，学生通过账号绑定档案解析本人 ID。教师和租户管理员查询本租户。学生只能读写本人错题，历史查询先检查父错题。学生档案管理接口限教师与租户管理员。
+- 错题根据原作业绑定的题目版本读取选项、按原版本知识点关联筛选，并显示归档时的知识点名称与编码、题干、姓名、科目与作业标题、原作答、评分及批注。错题响应遵循学生答案可见范围。教师可通过已有题库和作业详情接口查看参考答案。
+- 学生复习和独立自评更新均锁定错题行，UUID 幂等请求重放返回原记录；复习写入与自评更新原子提交。
+- Vue 错题页面根据角色调用独立的学生或教师 API。学生菜单提供本人作业、错题和系统设置；教师可筛选学生，错题页只读。查询使用请求序号避免旧响应覆盖新筛选，复习失败重试沿用相同载荷的 UUID，待确认的请求按租户、账号、错题在会话存储中缓存。
+- P0-5 已具备实现，真实 PostgreSQL 集成及跨角色页面验收结果见开发计划。

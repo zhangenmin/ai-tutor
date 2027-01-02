@@ -3,6 +3,7 @@ package com.aitutor.student.service;
 import com.aitutor.common.api.PageResponse;
 import com.aitutor.common.api.ResultCode;
 import com.aitutor.common.exception.BusinessException;
+import com.aitutor.common.tenant.TenantContext;
 import com.aitutor.student.dto.StudentRequest;
 import com.aitutor.student.dto.StudentVo;
 import com.aitutor.student.entity.Student;
@@ -38,6 +39,20 @@ public class StudentService {
     public StudentService(StudentMapper studentMapper, SysUserMapper sysUserMapper) {
         this.studentMapper = studentMapper;
         this.sysUserMapper = sysUserMapper;
+    }
+
+    public Student resolveCurrentStudent() {
+        Long userId = TenantContext.getUserId();
+        if (userId == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "请先登录");
+        }
+        Student student = studentMapper.selectOne(Wrappers.<Student>lambdaQuery()
+                .eq(Student::getUserId, userId)
+                .last("LIMIT 1"));
+        if (student == null) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "当前账号未关联学生档案，请联系管理员");
+        }
+        return student;
     }
 
     @Transactional(readOnly = true)

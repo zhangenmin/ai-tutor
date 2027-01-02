@@ -3,7 +3,6 @@ package com.aitutor.learning.service;
 import com.aitutor.common.api.PageResponse;
 import com.aitutor.common.api.ResultCode;
 import com.aitutor.common.exception.BusinessException;
-import com.aitutor.common.tenant.TenantContext;
 import com.aitutor.learning.dto.HomeworkAnswerSubmitRequest;
 import com.aitutor.learning.dto.HomeworkSubmitRequest;
 import com.aitutor.learning.dto.QuestionKnowledgePointVo;
@@ -36,7 +35,7 @@ import com.aitutor.learning.mapper.SubjectMapper;
 import com.aitutor.learning.model.HomeworkStatus;
 import com.aitutor.learning.model.SubmissionStatus;
 import com.aitutor.student.entity.Student;
-import com.aitutor.student.mapper.StudentMapper;
+import com.aitutor.student.service.StudentService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -85,7 +84,7 @@ public class StudentHomeworkService {
     private final QuestionKnowledgePointMapper questionKnowledgePointMapper;
     private final KnowledgePointMapper knowledgePointMapper;
     private final SubjectMapper subjectMapper;
-    private final StudentMapper studentMapper;
+    private final StudentService studentService;
 
     public StudentHomeworkService(HomeworkMapper homeworkMapper,
                                   HomeworkQuestionMapper homeworkQuestionMapper,
@@ -97,7 +96,7 @@ public class StudentHomeworkService {
                                   QuestionKnowledgePointMapper questionKnowledgePointMapper,
                                   KnowledgePointMapper knowledgePointMapper,
                                   SubjectMapper subjectMapper,
-                                  StudentMapper studentMapper) {
+                                  StudentService studentService) {
         this.homeworkMapper = homeworkMapper;
         this.homeworkQuestionMapper = homeworkQuestionMapper;
         this.homeworkSubmissionMapper = homeworkSubmissionMapper;
@@ -108,14 +107,14 @@ public class StudentHomeworkService {
         this.questionKnowledgePointMapper = questionKnowledgePointMapper;
         this.knowledgePointMapper = knowledgePointMapper;
         this.subjectMapper = subjectMapper;
-        this.studentMapper = studentMapper;
+        this.studentService = studentService;
     }
 
     /* ============================ 查询 ============================ */
 
     @Transactional(readOnly = true)
     public PageResponse<StudentHomeworkListVo> page(long page, long size, String status) {
-        Student student = resolveCurrentStudent();
+        Student student = studentService.resolveCurrentStudent();
         long current = Math.max(page, 1);
         long pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         String normalizedStatus = normalizeSubmissionStatusFilter(status);
@@ -179,7 +178,7 @@ public class StudentHomeworkService {
 
     @Transactional(readOnly = true)
     public StudentHomeworkDetailVo getById(Long homeworkId) {
-        Student student = resolveCurrentStudent();
+        Student student = studentService.resolveCurrentStudent();
         Homework homework = homeworkMapper.selectById(homeworkId);
         if (homework == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "作业不存在");
@@ -195,7 +194,7 @@ public class StudentHomeworkService {
 
     @Transactional
     public StudentHomeworkDetailVo submit(Long homeworkId, HomeworkSubmitRequest request) {
-        Student student = resolveCurrentStudent();
+        Student student = studentService.resolveCurrentStudent();
         // 先锁定作业记录，与学生提交串行化教师关闭/发布状态，避免提交与关闭并发产生竞态
         Homework homework = homeworkMapper.selectOne(Wrappers.<Homework>lambdaQuery()
                 .eq(Homework::getId, homeworkId)
@@ -343,23 +342,6 @@ public class StudentHomeworkService {
     }
 
     /* ============================ 身份与基础辅助 ============================ */
-
-    /**
-     * 通过当前登录用户 ID 解析学生档案，避免客户端伪造 studentId。
-     */
-    private Student resolveCurrentStudent() {
-        Long userId = TenantContext.getUserId();
-        if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "请先登录");
-        }
-        Student student = studentMapper.selectOne(Wrappers.<Student>lambdaQuery()
-                .eq(Student::getUserId, userId)
-                .last("LIMIT 1"));
-        if (student == null) {
-            throw new BusinessException(ResultCode.FORBIDDEN, "当前账号未关联学生档案，请联系管理员");
-        }
-        return student;
-    }
 
     private HomeworkSubmission findSubmission(Long homeworkId, Long studentId) {
         return homeworkSubmissionMapper.selectOne(Wrappers.<HomeworkSubmission>lambdaQuery()
