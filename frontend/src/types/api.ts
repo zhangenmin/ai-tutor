@@ -613,3 +613,57 @@ export interface StudentHomeworkAnswerPayload {
 export interface StudentHomeworkSubmitPayload {
   answers: StudentHomeworkAnswerPayload[]
 }
+
+/* ============================ 错题本 ============================ */
+
+export type MasteryStatus = 'UNMASTERED' | 'MASTERED'
+
+export interface WrongQuestionQuery {
+  page: number
+  size: number
+  subjectId?: number
+  knowledgePointId?: number
+  studentId?: number
+  masteryStatus?: MasteryStatus
+  keyword?: string
+}
+
+export interface WrongQuestionItem {
+  id: number
+  studentId: number
+  studentName?: string | null
+  subjectId: number
+  subjectName?: string | null
+  homeworkId: number
+  homeworkTitle: string
+  questionId: number
+  questionVersionId: number
+  questionType: QuestionType
+  stem: string
+  knowledgePoints: QuestionKnowledgePoint[]
+  score: number
+  fullScore: number
+  masteryStatus: MasteryStatus
+  gradedAt: string
+}
+
+export interface WrongQuestionDetail extends WrongQuestionItem {
+  options: QuestionOption[]
+  answerContent?: string | null
+  comment?: string | null
+}
+
+export interface WrongQuestionReview {
+  id: number
+  note: string
+  errorReason?: string | null
+  masteryStatus: MasteryStatus
+  reviewedAt: string
+}
+
+export interface WrongQuestionReviewPayload {
+  requestId: string
+  note: string
+  errorReason: string | null
+  masteryStatus: MasteryStatus
+}

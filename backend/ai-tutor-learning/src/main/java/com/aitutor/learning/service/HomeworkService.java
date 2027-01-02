@@ -41,6 +41,7 @@ import com.aitutor.learning.mapper.QuestionMapper;
 import com.aitutor.learning.mapper.QuestionOptionMapper;
 import com.aitutor.learning.mapper.QuestionVersionMapper;
 import com.aitutor.learning.mapper.SubjectMapper;
+import com.aitutor.learning.mapper.WrongQuestionMapper;
 import com.aitutor.learning.model.HomeworkStatus;
 import com.aitutor.learning.model.QuestionStatus;
 import com.aitutor.learning.model.SubmissionStatus;
@@ -99,6 +100,7 @@ public class HomeworkService {
     private final QuestionKnowledgePointMapper questionKnowledgePointMapper;
     private final KnowledgePointMapper knowledgePointMapper;
     private final StudentMapper studentMapper;
+    private final WrongQuestionMapper wrongQuestionMapper;
 
     public HomeworkService(HomeworkMapper homeworkMapper,
                            HomeworkQuestionMapper homeworkQuestionMapper,
@@ -111,7 +113,8 @@ public class HomeworkService {
                            QuestionAnswerMapper questionAnswerMapper,
                            QuestionKnowledgePointMapper questionKnowledgePointMapper,
                            KnowledgePointMapper knowledgePointMapper,
-                           StudentMapper studentMapper) {
+                           StudentMapper studentMapper,
+                           WrongQuestionMapper wrongQuestionMapper) {
         this.homeworkMapper = homeworkMapper;
         this.homeworkQuestionMapper = homeworkQuestionMapper;
         this.homeworkSubmissionMapper = homeworkSubmissionMapper;
@@ -124,6 +127,7 @@ public class HomeworkService {
         this.questionKnowledgePointMapper = questionKnowledgePointMapper;
         this.knowledgePointMapper = knowledgePointMapper;
         this.studentMapper = studentMapper;
+        this.wrongQuestionMapper = wrongQuestionMapper;
     }
 
     /* ============================ 查询 ============================ */
@@ -494,6 +498,14 @@ public class HomeworkService {
         submission.setGradedBy(TenantContext.getUserId());
         submission.setTeacherComment(trimToNull(request.teacherComment()));
         homeworkSubmissionMapper.updateById(submission);
+
+        long expectedWrongCount = links.stream()
+                .filter(link -> gradeByQuestion.get(link.getQuestionId()).score() < link.getScore())
+                .count();
+        int archivedCount = wrongQuestionMapper.archive(TenantContext.getRequiredTenantId(), submission.getId());
+        if (archivedCount != expectedWrongCount) {
+            throw new BusinessException(ResultCode.INTERNAL_ERROR, "失分题归档数量与批改结果不一致");
+        }
 
         return buildSubmissionDetail(homework, submission);
     }

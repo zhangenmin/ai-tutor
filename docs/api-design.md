@@ -1,4 +1,4 @@
-# 接口设计（第一阶段 + 第二阶段 P0-1 / P0-2 / P0-3）
+# 接口设计（第一阶段 + 第二阶段 P0-1 至 P0-5）
 
 > P0-2 新增科目管理（`/api/subjects`）与知识点管理（`/api/knowledge-points`）共 11 组接口；P0-3 新增教师端题库管理（`/api/questions/**`，仅 `TENANT_ADMIN`、`TEACHER`）与学生端只读题库（`/api/student/questions/**`，仅 `STUDENT`）共 8 组路径 / 11 个操作。所有接口均需 Bearer 令牌、按登录租户自动隔离，并已补充 OpenAPI 注解（可通过 `/v3/api-docs` 与 Swagger UI 查看）。所有错误保持统一响应结构，跨租户/不存在资源统一返回 404 不泄露存在性；参数校验 400 消息按 `字段: 消息` 使用中文分号 `；` 聚合；成功恒为 HTTP 200 + `code=200`。
 
@@ -103,11 +103,11 @@
 | GET | `/api/health` | 公开 | 健康检查（服务、数据库、模块） |
 | POST | `/api/auth/login` | 公开 | 租户 + 用户名 + 密码登录，签发 JWT |
 | GET | `/api/auth/me` | 需要 | 当前登录用户信息 |
-| GET | `/api/students` | 需要 | 学生档案分页查询（租户隔离） |
-| GET | `/api/students/{id}` | 需要 | 学生档案详情 |
-| POST | `/api/students` | 需要 | 新增学生档案 |
-| PUT | `/api/students/{id}` | 需要 | 更新学生档案（全量更新可编辑字段） |
-| DELETE | `/api/students/{id}` | 需要 | 逻辑删除学生档案 |
+| GET | `/api/students` | 需要（`TENANT_ADMIN` / `TEACHER`） | 学生档案分页查询（租户隔离） |
+| GET | `/api/students/{id}` | 需要（`TENANT_ADMIN` / `TEACHER`） | 学生档案详情 |
+| POST | `/api/students` | 需要（`TENANT_ADMIN` / `TEACHER`） | 新增学生档案 |
+| PUT | `/api/students/{id}` | 需要（`TENANT_ADMIN` / `TEACHER`） | 更新学生档案（全量更新可编辑字段） |
+| DELETE | `/api/students/{id}` | 需要（`TENANT_ADMIN` / `TEACHER`） | 逻辑删除学生档案 |
 | GET | `/api/subjects` | 需要 | 科目分页查询（关键字 / 学段 / 年级 / 状态筛选） |
 | GET | `/api/subjects/options` | 需要 | 当前租户启用科目选项（按最低年级、ID 升序） |
 | GET | `/api/subjects/{id}` | 需要 | 科目详情 |
@@ -135,6 +135,10 @@
 | GET | `/api/questions/{id}/versions/{versionNo}` | 需要（`TENANT_ADMIN` / `TEACHER`） | 查询指定历史版本完整详情 |
 | GET | `/api/student/questions` | 需要（`STUDENT`） | 学生端分页查询已发布题目（脱敏只读，无答案/解析/正确性标记） |
 | GET | `/api/student/questions/{id}` | 需要（`STUDENT`） | 学生端查询已发布题目详情（仅当前发布版本，脱敏） |
+| GET / POST / PUT / DELETE | `/api/homeworks/**` | 需要（`TENANT_ADMIN` / `TEACHER`） | 作业管理、提交查询与人工批改（第 4.9 节） |
+| GET / POST | `/api/student/homeworks/**` | 需要（`STUDENT`） | 本人作业与提交（第 4.9 节） |
+| GET | `/api/wrong-questions/**` | 需要（`TENANT_ADMIN` / `TEACHER`） | 本租户错题与复习历史（第 4.10 节） |
+| GET / PATCH / POST | `/api/student/wrong-questions/**` | 需要（`STUDENT`） | 本人错题、复习历史、自评写入（第 4.10 节） |
 
 > 角色说明：题库教师端 `/api/questions/**` 使用 `@PreAuthorize("hasAnyRole('TENANT_ADMIN', 'TEACHER')")`，学生端 `/api/student/questions/**` 使用 `@PreAuthorize("hasRole('STUDENT')")`；未登录 401，角色不满足（如 `PARENT`、教师访问学生端、学生访问教师端）403。
 
@@ -159,7 +163,7 @@
     "modules": [
       { "name": "ai-tutor-ai", "description": "AI 能力域（第二阶段起实现）：统一模型接入、智能出题、作业批改、学情分析" },
       { "name": "ai-tutor-file", "description": "文件存储（MinIO）：配置绑定、客户端工厂、存储桶初始化" },
-      { "name": "ai-tutor-learning", "description": "学习业务域：科目管理、知识点树与题库（第二阶段 P0-2/P0-3 已接入），后续承载作业、错题本、学习报告" },
+      { "name": "ai-tutor-learning", "description": "学习业务域：科目管理、知识点树与题库（第二阶段 P0-2/P0-3 已接入），已实现作业与错题本，后续承载学习报告" },
       { "name": "ai-tutor-student", "description": "学生档案域：学生档案基础 CRUD（租户隔离、逻辑删除、审计字段自动填充）" },
       { "name": "ai-tutor-system", "description": "系统域：租户与账号基础模型、JWT 认证、登录与当前用户接口" }
     ]
@@ -267,7 +271,7 @@
 
 ---
 
-### 4.4 学生档案接口（全部需要 Bearer 令牌，数据按登录租户自动隔离）
+### 4.4 学生档案接口（全部需要 Bearer 令牌，仅 `TENANT_ADMIN` / `TEACHER`，数据按登录租户自动隔离）
 
 #### 公共字段
 
@@ -690,6 +694,47 @@
 - 仅当题目为 `PUBLISHED` 且存在当前 `PUBLISHED` 版本时返回 `StudentQuestionVo`；否则 404 `题目不存在`。
 
 ---
+
+### 4.9 作业接口（P0-4，已实现）
+
+教师与租户管理员使用 `/api/homeworks`，学生使用 `/api/student/homeworks`。所有路径需要 Bearer 令牌。
+
+| 方法与路径 | 参数 / 行为 |
+| --- | --- |
+| `GET /api/homeworks` | `page`, `size`, `keyword`, `subjectId`, `status` |
+| `GET /api/homeworks/question-options` | `subjectId`, `keyword`，查询已发布题目摘要 |
+| `POST /api/homeworks` | `subjectId`, `homeworkCode`, `title`, `description`, `dueAt`, `questions`（逐题 `questionId`, `score`） |
+| `GET /api/homeworks/{id}` | 作业详情，含绑定版本题目和参考答案 |
+| `PUT /api/homeworks/{id}` | 更新草稿的 `title`, `description`, `dueAt`, `questions` |
+| `POST /api/homeworks/{id}/publish` | 发布并向在读学生分配作业 |
+| `POST /api/homeworks/{id}/close` | 关闭作业，待批改提交仍可批改 |
+| `DELETE /api/homeworks/{id}` | 删除草稿 |
+| `GET /api/homeworks/{id}/submissions` | `page`, `size`, `status`, `studentKeyword` |
+| `GET /api/homeworks/{id}/submissions/{submissionId}` | 逐题作答与参考答案 |
+| `POST /api/homeworks/{id}/submissions/{submissionId}/grade` | `teacherComment`, `answers`（逐题 `questionId`, `score`, `comment`），必须覆盖全部题目，重复批改 409 |
+| `GET /api/student/homeworks` | `page`, `size`, `status`，本人作业 |
+| `GET /api/student/homeworks/{id}` | 本人作业、作答、批改反馈 |
+| `POST /api/student/homeworks/{id}/submit` | `answers`（逐题 `questionId`, `answerContent`），遗漏按未作答保存，重复提交 409 |
+
+教师批改按作业分值逐题给分，学生作业响应仅包含题干、选项、本人作答与教师评分反馈。P0-5 将失分题归档接入批改事务。
+
+### 4.10 错题本接口（P0-5，已实现待集成验收）
+
+学生使用 `/api/student/wrong-questions`，教师与租户管理员使用 `/api/wrong-questions`。两者使用 `ApiResponse` 与 `PageResponse`，页码最小 1、分页大小 1–100，默认 10。
+
+| 相对方法与路径 | 参数 / 返回 | 角色 |
+| --- | --- | --- |
+| `GET /` | `page`, `size`, `subjectId`, `knowledgePointId`, `masteryStatus`, `keyword`（最多 200 字符）；教师另支持 `studentId`；返回分页列表 | 学生本人、教师与租户管理员 |
+| `GET /{id}` | 错题详情 | 同上 |
+| `GET /{id}/reviews` | `page`, `size`，返回分页复习记录 | 同上 |
+| `PATCH /{id}/mastery` | `{"masteryStatus":"MASTERED"}`，成功返回空数据 | 学生本人 |
+| `POST /{id}/reviews` | `requestId`（UUID）、`note`（非空，最多 2000 字符）、`errorReason`（可空，最多 500 字符）、`masteryStatus`；返回复习记录 | 学生本人 |
+
+列表项包括 `id`, `studentId`, `studentName`, `subjectId`, `subjectName`, `homeworkId`, `homeworkTitle`, `questionId`, `questionVersionId`, `questionType`, `stem`, `knowledgePoints`, `score`, `fullScore`, `masteryStatus`, `gradedAt`。详情增加 `options`, `answerContent`, `comment`。选项与知识点 DTO 复用题库脱敏模型，知识点按原题目版本筛选，展示归档时的名称与编码，列表按 `gradedAt`、`id` 倒序。教师可通过既有授权的题库或作业详情查看参考答案。
+
+复习记录包括 `id`, `note`, `errorReason`, `masteryStatus`, `reviewedAt`，按复习时间、ID 倒序。自评取值 `UNMASTERED` 或 `MASTERED`，单独更新自评不会创建复习记录。相同错题、UUID 和完全相同内容重复提交返回原记录且不再次更改自评。同键不同内容返回 409。复习时间由服务端生成。
+
+学生 ID 由登录账号绑定档案解析，跨学生或跨租户记录返回 404，账号未绑定学生档案返回 403。教师端仅可读取本租户学生错题与历史。教师或租户管理员访问学生端路径以及学生访问教师端错题路径、`/api/students/**` 均返回 403。非法自评状态、超长字段及不合法 UUID 返回 400。
 
 ## 5. 调用示例
 

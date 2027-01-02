@@ -137,8 +137,13 @@ router.beforeEach(async (to) => {
   if (!valid) {
     return loginLocation(to.fullPath)
   }
-  if (to.path === '/dashboard' && userStore.profile?.roleCode === 'STUDENT') {
+  const role = userStore.profile?.roleCode
+  const isTeacher = role === 'TEACHER' || role === 'TENANT_ADMIN'
+  if (role === 'STUDENT' && (to.path === '/dashboard' || to.name === 'students')) {
     return { name: 'my-homeworks' }
+  }
+  if ((to.name === 'students' && !isTeacher) || (to.name === 'wrong-book' && !isTeacher && role !== 'STUDENT')) {
+    return { name: 'dashboard' }
   }
   return true
 })

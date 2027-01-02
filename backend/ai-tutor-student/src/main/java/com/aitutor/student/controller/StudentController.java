@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/students")
+@PreAuthorize("hasAnyRole('TENANT_ADMIN', 'TEACHER')")
 @Tag(name = "学生档案", description = "学生档案基础 CRUD，数据按当前登录租户自动隔离")
 @SecurityRequirement(name = "bearerAuth")
 public class StudentController {

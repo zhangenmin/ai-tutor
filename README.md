@@ -1,8 +1,8 @@
 # AI 私教 · 智慧教学管理平台（AI Tutor）
 
-面向 K12 教学场景的 AI 私人家教系统。当前仓库在 **第一阶段：基础架构初始化** 的底座之上，已完成 **第二阶段 P0-1**（前端登录认证流程、学生档案真实 CRUD、系统设置）、**P0-2**（科目管理、多级知识点树管理：Flyway V3/V4、后端接口、Testcontainers 集成测试、真实前端页面）与 **P0-3**（基础题库管理：Flyway V5 五表、教师端题目 CRUD/版本发布归档/版本历史、学生端只读脱敏接口、角色权限、真实前端题库管理页面）。
+面向 K12 教学场景的 AI 私人家教系统。已建立第一阶段基础架构，并完成第二阶段 P0-1 认证与学生档案、P0-2 科目与知识点、P0-3 基础题库的交付。P0-4 作业布置、学生提交与教师人工批改已实现。P0-5 错题本代码已实现，集成验收待完成。
 
-> 第一阶段只做基础架构；第二阶段 P0-1/P0-2/P0-3 已接入认证、学生档案、科目与知识点管理、题库管理；作业、错题本、学习报告与完整 AI 功能尚未实现，也不引入 Redis、LangGraph、多 Agent 等超出范围的能力。知识点前置依赖表 `knowledge_point_prerequisite` 本次仅预留设计，未实现。AI 自动组题计划在第三阶段接入 `ai-tutor-ai`，本期不提供 AI 出题、作业、错题本或自动判分；学生端只读已发布题目，不提供作答/判分接口。
+> 本次新增失分题自动归档、历史回填、学生订正复习和掌握自评、教师查看学生错题。学习报告和 AI 出题、自动判分、定时复习提醒仍在后续计划中。知识点前置依赖表 `knowledge_point_prerequisite` 已预留设计。
 
 ---
 
@@ -10,12 +10,12 @@
 
 | 类别 | 已交付内容 |
 | --- | --- |
-| 后端 | Java 21 + Spring Boot 3.5 多模块 Maven 工程（7 个子模块 + 父 POM）；统一响应/异常/日志；`GET /api/health`；OpenAPI 文档；JWT 登录与当前用户；学生档案基础 CRUD；科目管理（CRUD、启停、学段/年级筛选、编码唯一、删除保护）；知识点管理（多级树、移动/排序、循环防护、删除保护与题目引用 Guard 扩展点）；**题库管理**（五题型、题目逻辑主体 + 不可变内容版本、选项/答案/知识点隔离关联、CRUD、发布/归档、版本历史、编码唯一、删除保护与 `QuestionReferenceGuard` 扩展点、知识点删除保护已注册题目引用 Guard）；教师端 `/api/questions/**` 限 `TENANT_ADMIN`/`TEACHER`，学生端 `/api/student/questions/**` 限 `STUDENT` 且只返回已发布题目脱敏内容；全部业务数据多租户隔离；Flyway 自动迁移；MinIO 客户端工厂与启动建桶 |
-| 数据库 | PostgreSQL 16，共 10 张业务表：`sys_tenant`、`sys_user`、`student`（V1/V2），P0-2 新增 `subject`（V3）、`knowledge_point`（V4，含复合外键防跨租户关联），P0-3 新增题库五表 `question`、`question_version`、`question_option`、`question_answer`、`question_knowledge_point`（V5，含题目/版本/选项/答案/知识点关联、同租户同科目复合外键与单发布版本部分唯一索引）；种子数据（演示租户、管理员、1 条示例学生） |
-| 前端 | Vue 3 + TypeScript + Vite + Element Plus + Pinia + Vue Router + Axios + ECharts；后台布局（桌面可折叠侧栏 / 移动端抽屉）；9 个菜单（`/ai-question` 菜单标题为"题库管理"）；**登录认证流程**（登录页、JWT 保存、`/api/auth/me` 会话校验、路由守卫、Axios 统一携带 Bearer、401 清理并跳登录、退出登录）；**首页**为演示数据页面（含 ECharts 图表、学生学习概览、今日动态、后端健康探活）；**学生档案**、**科目管理**（列表/搜索筛选/新增编辑/启停/删除/学段年级联动）、**知识点管理**（科目选择/多级树/新增根与子级/编辑/移动/删除确认/筛选保留祖先）、**题库管理**（顶部 AI 第三阶段提示、筛选区、动态题型新建/编辑表单、分页表格、详情与版本历史弹窗、发布/归档/删除确认、无启用科目引导）与**系统设置**已接入真实后端 API；其余 3 个页面（作业批改、错题本、学习报告）为"规划中"占位页 |
+| 后端 | Java 21 + Spring Boot 3.5 多模块 Maven 工程（7 个子模块 + 父 POM）；统一响应/异常/日志；`GET /api/health`；OpenAPI 文档；JWT 登录与当前用户；学生档案基础 CRUD；科目管理（CRUD、启停、学段/年级筛选、编码唯一、删除保护）；知识点管理（多级树、移动/排序、循环防护、删除保护与题目引用 Guard 扩展点）；**题库管理**（五题型、题目逻辑主体 + 不可变内容版本、选项/答案/知识点隔离关联、CRUD、发布/归档、版本历史、编码唯一、删除保护与 `QuestionReferenceGuard` 扩展点、知识点删除保护已注册题目引用 Guard）；教师端 `/api/questions/**` 限 `TENANT_ADMIN`/`TEACHER`，学生端 `/api/student/questions/**` 限 `STUDENT` 且只返回已发布题目脱敏内容；全部业务数据多租户隔离；Flyway 自动迁移；MinIO 客户端工厂与启动建桶；P0-4 作业管理、作答、人工批改；P0-5 错题归档、分页详情、复习历史、自评状态与复习幂等写入；学生档案管理限教师和租户管理员 |
+| 数据库 | PostgreSQL 16，16 张业务表。V1–V5 包含租户、账号、学生、科目、知识点、题库五表；V6 `homework`、`homework_question`、`homework_submission`、`homework_submission_answer`；V7 `wrong_question`、`wrong_question_review`，含同租户复合外键、来源唯一约束、历史回填与复习幂等约束 |
+| 前端 | Vue 3 + TypeScript + Vite + Element Plus + Pinia + Vue Router + Axios + ECharts；后台布局（桌面可折叠侧栏 / 移动端抽屉）；教师 9 个菜单、学生 3 个菜单（`/ai-question` 菜单标题为"题库管理"）；**登录认证流程**（登录页、JWT 保存、`/api/auth/me` 会话校验、路由守卫、Axios 统一携带 Bearer、401 清理并跳登录、退出登录）；**首页**为演示数据页面（含 ECharts 图表、学生学习概览、今日动态、后端健康探活）；**学生档案**、**科目管理**（列表/搜索筛选/新增编辑/启停/删除/学段年级联动）、**知识点管理**（科目选择/多级树/新增根与子级/编辑/移动/删除确认/筛选保留祖先）、**题库管理**（顶部 AI 第三阶段提示、筛选区、动态题型新建/编辑表单、分页表格、详情与版本历史弹窗、发布/归档/删除确认、无启用科目引导）与**系统设置**已接入真实后端 API；作业管理、我的作业及错题本已接入真实 API；学习报告仍为规划页面 |
 | 基础设施 | `docker-compose.yml`：PostgreSQL（持久化卷 + 健康检查）+ MinIO（独立持久化卷）；所有端口仅绑定 `127.0.0.1`；密码全部走环境变量 |
-| 测试 | 后端 58 个测试全部通过：原有 15 个单元测试（common 8 + system 5 + web 健康检查 2）+ 43 个 Testcontainers PostgreSQL 16 集成测试（认证 7 + 学生 10 + 科目 5 + 知识点 7 + 知识点引用 Guard 1 + 题库教师端 8 + 题库学生端 3 + 知识点-题目引用 Guard 1 + 题目引用 Guard 1） |
-| 文档 | 本 README 与 `docs/` 下的架构、数据库、接口、开发计划文档（均已同步 P0-3） |
+| 测试 | P0-3 历史实测 58 项通过（15 单元、43 Testcontainers 集成）。本批 P0-5：16 个单元测试通过；55 个集成测试因 Docker socket `Operation not permitted` 未能验收；前端构建通过。详见[开发计划](docs/development-plan.md) |
+| 文档 | 本 README 与 `docs/` 下的架构、数据库、接口、开发计划文档（均已同步 P0-5） |
 
 ---
 
@@ -82,13 +82,15 @@ ai-tutor/
 │   ├── V2__init_seed_data.sql      # 演示租户 / 管理员 / 示例学生
 │   ├── V3__subject.sql             # 科目表（P0-2）
 │   ├── V4__knowledge_point.sql     # 知识点树表（P0-2，复合外键防跨租户关联）
-│   └── V5__question_bank.sql       # 题库五表 + 知识点复合唯一键（P0-3）
+│   ├── V5__question_bank.sql       # 题库五表（P0-3）
+│   ├── V6__homework.sql            # 作业四表（P0-4）
+│   └── V7__wrong_book.sql          # 错题与复习记录（P0-5）
 ├── backend/
 │   ├── pom.xml                     # 父 POM：版本管理 + 插件管理
 │   ├── ai-tutor-common/            # 通用能力：ApiResponse、异常、TraceId、租户上下文、MyBatis-Plus 配置、审计填充
 │   ├── ai-tutor-system/            # 系统域：租户/用户实体、JWT 认证、登录与当前用户接口
 │   ├── ai-tutor-student/           # 学生域：学生档案 CRUD（租户隔离）
-│   ├── ai-tutor-learning/          # 学习业务域：科目管理 + 多级知识点树（P0-2）+ 题库（P0-3，教师/学生端），含知识点/题目引用 Guard 扩展点
+│   ├── ai-tutor-learning/          # 科目、知识点、题库、作业、错题本
 │   ├── ai-tutor-ai/                # AI 能力域骨架 + 模型配置绑定（默认关闭）
 │   ├── ai-tutor-file/              # 文件域：MinIO 配置、客户端工厂、启动建桶
 │   └── ai-tutor-web/               # 启动模块：启动类、健康检查、OpenAPI、application.yml、logback-spring.xml、迁移脚本打包、集成测试
@@ -166,7 +168,7 @@ mvn -pl ai-tutor-web -am spring-boot:run
 启动时后端会：
 
 1. 通过 `spring.config.import` 依次读取当前目录、上级目录、上两级目录的 `.env`（因此请在 `backend/` 目录或其下两级目录内启动，推荐按上面命令在 `backend/` 下执行）；容器部署时直接用环境变量注入即可；
-2. 执行 Flyway 迁移（V1 基础表、V2 种子数据、V3 科目、V4 知识点、V5 题库），首次/升级启动日志中可见按版本增量迁移（如 `Migrating schema "public" to version "5 - question bank"` / `Successfully applied ... now at version v5`）；
+2. 执行 Flyway 迁移（V1/V2 基础、V3 科目、V4 知识点、V5 题库、V6 作业、V7 错题本），首次或升级启动时依次应用未执行的版本；
 3. 校验 JWT 密钥（缺失或不足 32 字节则拒绝启动）；
 4. 尝试在 MinIO 中创建默认桶 `ai-tutor`（已存在则跳过；MinIO 不可用时仅告警，不阻断启动）。
 
@@ -302,13 +304,13 @@ docker exec ai-tutor-postgres psql -U ai_tutor -d ai_tutor \
 ## 八、已知问题与限制
 
 1. **MinIO 镜像为第三方认证发布方**：官方 `minio/minio` 镜像不可用，改用 `elestio/minio:latest`；镜像内无 `curl/wget/mc`，未配置容器 healthcheck，容器刚启动时后端首次建桶可能失败并只记录告警，重启后端（或 MinIO 就绪后再次触发）即可完成建桶。
-2. **3 个前端菜单仍为规划占位页**：作业批改、错题本、学习报告仍使用 `ModulePlaceholder` 并明确标注规划阶段，不提供伪功能；首页除问候语与健康探活外仍为演示数据。学生档案、科目管理、知识点管理、题库管理（`/ai-question`）与系统设置已接入真实接口。知识点拖动排序、前置依赖 `knowledge_point_prerequisite` 管理界面为后续增强，当前通过编辑/移动调整排序值与父级。AI 自动组题、作业模块、错题本与自动判分本期未实现；学生端仅有已发布题目只读接口，无作答/判分接口。
+2. **学习报告仍为规划页**。首页除问候语与健康探活外仍为演示数据。认证、学生档案、科目、知识点、题库、作业、错题本与系统设置已接入真实接口。学生可查看本人作业与错题、提交作答、记录复习和更新掌握自评。
 3. **修改密码尚未实现**：后端没有修改密码接口，系统设置页仅提供明确标注"暂未实现"的预留入口（点击仅弹出说明，不提交任何修改）。前端没有刷新令牌机制，退出登录通过清理本地会话完成（JWT 无状态，服务端不主动吊销）。
 4. **认证能力较基础**：登录接口暂无验证码、失败锁定与速率限制；JWT 为无状态令牌，服务端不能主动吊销（生产化阶段需补齐）。JWT 过滤器在令牌无效时不会直接拒绝请求，而是交由安全链对受保护接口返回 401。前端遇到受保护接口 401 会清理会话并跳转登录页（登录接口自身的 401 留在登录页展示错误）。
 5. **种子账号密码公开**：`admin / Admin@123456` 仅用于本地演示，生产必须修改。
-6. **AI、Redis、LangGraph、多 Agent 未实现**：`ai-tutor-ai` 仅完成配置绑定（`AiProperties`，`AI_ENABLED` 默认 `false`）与模块声明；`ai-tutor-learning` 已实现科目、知识点与题库管理。知识点删除保护已通过 `KnowledgePointReferenceGuard` 扩展点接入 `QuestionKnowledgePointReferenceGuard`（命中返回 409 `知识点已被题目引用，无法删除`）；题目删除保护的作业等引用检查通过 `QuestionReferenceGuard` 扩展点预留（当前无实现，命中统一返回 409 `题目已被<名称>引用，无法删除`）。无缓存、无消息队列、无异步任务框架。
+6. **AI 能力仍待第三阶段接入**。`ai-tutor-ai` 完成配置绑定和模块声明。`ai-tutor-learning` 实现科目、知识点、题库、作业、错题本。知识点删除受题库引用保护，题目删除受作业引用保护。
 7. **依赖特殊处理**：MinIO SDK 8.6.0 依赖的 OkHttp 5.1.0 为 Kotlin Multiplatform 构件，Maven 无法解析其 Gradle Module Metadata，已在父 POM 与 `ai-tutor-file` 中显式引入 `com.squareup.okhttp3:okhttp-jvm:5.1.0`。
-8. **集成测试依赖本机 Docker 与 PostgreSQL 镜像**：后端现有 58 个测试，其中 15 个为第一阶段原有单元测试（统一响应、租户上下文、JWT 提供者与健康检查），43 个为 Testcontainers 集成测试（使用一次性 `postgres:16-alpine` 容器执行 Flyway V1~V5，覆盖认证接口、学生 CRUD、科目与知识点 CRUD、题库教师端/学生端、角色权限、知识点/题目删除保护、循环移动与跨租户隔离）。本机 Docker 不可用或无法拉取镜像时，集成测试会失败，需先保证 Docker 与镜像可用（本机已缓存 `postgres:16-alpine`）。
+8. **集成测试依赖 Docker 与 PostgreSQL 镜像**。Testcontainers 使用独立的 `postgres:16-alpine` 执行 Flyway 及业务集成测试。本批验收结果见 [开发计划](docs/development-plan.md)。
 9. **后端读取 `.env` 依赖启动目录**：`spring.config.import` 使用 `./`、`../`、`../../` 相对路径，请按 README 在 `backend/` 目录启动；容器化部署应改为环境变量注入。
 10. **前端打包体积**：Element Plus 采用全量引入（JS 约 956 KB / gzip 309 KB），ECharts 独立 chunk 约 1.04 MB / gzip 343 KB；后续可改为按需引入与 ECharts 按图表类型注册以减小体积。
 11. **仓库尚未初始化 Git**：`.gitignore` 已按"不提交敏感配置"准备就绪，是否 `git init` 由项目需要决定。
@@ -317,7 +319,7 @@ docker exec ai-tutor-postgres psql -U ai_tutor -d ai_tutor \
 
 ## 九、下一阶段建议
 
-1. **第二阶段后续业务建模**：按 `docs/development-plan.md` 在 `ai-tutor-learning` 中继续落地作业、错题本、学习报告等表与接口（题库已在 P0-3 通过 `V5__question_bank.sql` 落地，下一批表从 `V6__*.sql` 起每批新增一个 Flyway 版本脚本，所有表继续带 `tenant_id` 与审计字段）；作业模块接入时实现 `QuestionReferenceGuard` 统计作业题目引用并触发 409 删除保护，同时复用题库版本与结构化答案支撑人工批改；按需新增 `knowledge_point_prerequisite` 前置依赖迁移与知识点拖动排序；逐页替换剩余 3 个前端占位页（作业批改、错题本、学习报告），同时补齐修改密码/重置密码接口与系统设置页入口、通用分页组件与前端自动化测试（将 Playwright 脚本纳入仓库与 CI）。
+1. **第二阶段后续业务**。完成 P0-5 集成验收后推进学习报告聚合接口与页面，并补齐密码管理、文件能力和自动化测试。后续迁移从 V8 开始。
 2. **AI 能力接入**：第二阶段末至第三阶段在 `ai-tutor-ai` 建立统一的模型网关抽象（对话、结构化输出、流式输出）与 Prompt 模板管理；通过环境变量配置真实模型，默认关闭，自动组题/批改结果必须进入题库草稿/待审核状态并经教师确认后才发布。
 3. **文件能力**：基于 `MinioClientFactory` 增加上传、下载、预签名 URL 接口与文件元数据表，用于头像、作业图片、学习资料。
 4. **质量与安全**：在现有 43 个集成测试基础上为新模块继续补充 Testcontainers 集成测试，并把前端 E2E 脚本纳入仓库与 CI；为登录增加速率限制、密码策略与审计；在题库接口已使用 `@PreAuthorize` 的基础上继续细化其他业务模块的角色权限；生产启用 HTTPS，关闭 Swagger。

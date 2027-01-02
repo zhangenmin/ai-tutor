@@ -1,11 +1,11 @@
-# 数据库设计（第一阶段底座 + 第二阶段 P0-1 / P0-2 / P0-3）
+# 数据库设计（第一阶段底座 + 第二阶段 P0-1 至 P0-5）
 
 > **第二阶段 P0-3 新增 1 个 Flyway 迁移**：`V5__question_bank.sql` 创建题库五表 `question`、`question_version`、`question_option`、`question_answer`、`question_knowledge_point`，并为 `knowledge_point` 增加 `UNIQUE (id, subject_id, tenant_id)` 复合唯一键。P0-2 的 `V3__subject.sql`、`V4__knowledge_point.sql` 与 V1、V2 均未修改；本地实测从 V4 顺序迁移至 V5 成功，`flyway_schema_history` 共 5 条记录全部 `success=t`。P0-1 未修改数据库结构（仅接口返回既有 `sys_tenant.tenant_name` 作为展示字段）。
 
 - 数据库：PostgreSQL 16（容器 `postgres:16-alpine`，实测 PostgreSQL 16.16）
 - 库名 / 用户：`ai_tutor` / `ai_tutor`（来自 `.env`）
 - 迁移工具：Flyway 11.7.2，脚本目录 `sql/migration/`
-- 当前共 10 张业务表：`sys_tenant`、`sys_user`、`student`（V1/V2），`subject`（V3）、`knowledge_point`（V4），题库五表 `question`、`question_version`、`question_option`、`question_answer`、`question_knowledge_point`（V5）；作业、错题本、报告等业务表尚未创建
+- V1–V5 共 10 张业务表：`sys_tenant`、`sys_user`、`student`（V1/V2），`subject`（V3）、`knowledge_point`（V4），题库五表 `question`、`question_version`、`question_option`、`question_answer`、`question_knowledge_point`（V5）；V6 增加作业四表，V7 增加错题与复习两表。当前迁移脚本定义共 16 张业务表，V7 集成验收待完成
 - **前置依赖关系**：`knowledge_point.parent_id` 仅表达树形层级，**不是**前置依赖；前置依赖表 `knowledge_point_prerequisite` 本次未实现，作为后续独立迁移预留（见第 7 节）
 
 ## 1. 设计约定
@@ -19,7 +19,7 @@
 7. **审计字段**：`created_by`、`updated_by`（用户 ID，可空）、`created_at`、`updated_at`（`NOT NULL`）。新增时由 `AuditMetaObjectHandler` 填充创建人/更新人/时间；更新时强制覆盖 `updated_by`、`updated_at`。
 8. **字符集**：数据库默认 UTF-8（`postgres:16-alpine` 默认 `UTF8`），表与列带中文 `COMMENT`。
 9. **命名**：表名、列名小写下划线；主键 `id`；外键 `fk_{表}_{引用}`；检查约束 `ck_{表}_{字段}`；唯一索引 `uk_{表}_{语义}`；普通索引 `idx_{表}_{语义}`。
-10. **迁移脚本只增不改**：已应用的版本禁止修改；P0-2 已使用 V3、V4，P0-3 已使用 V5，下一批业务表从 `V6__*.sql` 继续。
+10. **迁移脚本只增不改**：已应用的版本禁止修改；P0-2 已使用 V3、V4，P0-3 已使用 V5，P0-4 使用 V6，P0-5 使用 V7，下一批从 V8 继续。
 11. **跨租户关联防护**：`subject` 与 `knowledge_point` 额外声明 `UNIQUE (id, tenant_id)`；知识点通过复合外键 `(subject_id, tenant_id) → subject(id, tenant_id)` 与 `(parent_id, tenant_id) → knowledge_point(id, tenant_id)`，在数据库层禁止把其他租户的科目或父节点关联到当前租户的知识点（P0-2 新增）。P0-3 进一步为 `question` 增加 `UNIQUE (id, tenant_id)`、`UNIQUE (id, subject_id, tenant_id)`，为 `question_version` 增加 `UNIQUE (id, question_id, tenant_id)`，为 `knowledge_point` 增加 `UNIQUE (id, subject_id, tenant_id)`；题目版本/选项/答案/知识点关联通过复合外键同时锁定租户、题目与科目，数据库层杜绝跨租户或跨科目关联。
 
 ## 2. 实体关系
@@ -517,6 +517,56 @@ SaaS 多租户的顶层隔离单元；平台级表，**不参与** MyBatis-Plus 
 - 题目列表按 `updated_at DESC, id DESC` 排序；难度/年级/知识点筛选按“存在匹配版本”定位题目，列表展示最新未删除版本的内容。
 - 学生端仅可见 `question.status='PUBLISHED'` 且当前发布版本关联的题目；草稿、归档、已删除或跨租户统一 404。
 
+### 3.12 作业与错题本（V6/V7）
+
+#### 3.12.1 作业（P0-4）
+
+| 表 | 关键数据与约束 |
+| --- | --- |
+| `homework` | 租户内编码、科目、标题、说明、截止时间，总分、状态 `DRAFT`/`PUBLISHED`/`CLOSED` |
+| `homework_question` | 作业绑定题目及版本、分值、排序；作业与题目唯一 |
+| `homework_submission` | 作业、学生、状态 `PENDING_SUBMIT`/`PENDING_GRADE`/`GRADED`、提交/批改时间、得分、教师总评；每个学生每份作业一次提交 |
+| `homework_submission_answer` | 提交、作业、题目、绑定版本、原作答、教师评分、逐题批注；每次提交每道题唯一 |
+
+V6 增加学生与同租户账号绑定的复合外键、未删除学生账号绑定部分唯一索引。作业题目及作答的复合外键保护租户、科目、题目与作业关系。
+
+#### 3.12.2 `wrong_question`（P0-5）
+
+| 字段 | 类型 / 约束 | 含义 |
+| --- | --- | --- |
+| `id`, `tenant_id` | BIGSERIAL / BIGINT | 主键、租户 |
+| `student_id`, `student_name` | BIGINT / VARCHAR(64) | 学生关联与姓名快照 |
+| `subject_id`, `subject_name` | BIGINT / VARCHAR(128) | 科目关联与名称快照 |
+| `homework_id`, `homework_title` | BIGINT / VARCHAR(200) | 作业关联与标题快照 |
+| `submission_id`, `submission_answer_id` | BIGINT | 原提交及作答 |
+| `question_id`, `question_version_id`, `question_type` | BIGINT / BIGINT / VARCHAR(32) | 题目与原绑定版本、题型 |
+| `stem`, `answer_content`, `comment` | TEXT | 原题干、原作答及可选教师批注 |
+| `knowledge_points` | TEXT NOT NULL | 按原版本归档的知识点 ID、名称、编码 JSON 数组快照 |
+| `score`, `full_score` | INTEGER | `1 <= full_score <= 100` 且 `0 <= score < full_score` |
+| `mastery_status`, `graded_at` | VARCHAR(16) / TIMESTAMPTZ | 学生自评 `UNMASTERED`（默认）/`MASTERED`，原批改时间 |
+| 审计字段、`deleted` | 通用约定 | 逻辑删除及审计 |
+
+`UNIQUE (tenant_id, submission_id, question_id)` 保证同一次提交同题仅归档一次。复合外键同时校验来源作业、科目、学生、提交、作答、题目及绑定版本。题目选项按原版本读取；知识点展示归档时名称、编码快照，筛选使用原版本关联，历史回填取 V7 升级时可获得的信息。索引覆盖租户学生批改时间、租户批改时间、科目与掌握状态、版本。
+
+#### 3.12.3 `wrong_question_review`（P0-5）
+
+| 字段 | 类型 / 约束 | 含义 |
+| --- | --- | --- |
+| `id`, `tenant_id` | BIGSERIAL / BIGINT | 主键、租户 |
+| `wrong_question_id`, `student_id` | BIGINT | 同租户、同学生错题复合外键 |
+| `request_id` | VARCHAR(36) | UUID，租户错题内唯一 |
+| `note` | VARCHAR(2000) NOT NULL | 非空订正或复习笔记 |
+| `error_reason` | VARCHAR(500) | 可选错因 |
+| `mastery_status` | VARCHAR(16) | 复习后的自评状态 |
+| `reviewed_at` | TIMESTAMPTZ | 服务端复习时间 |
+| 审计字段、`deleted` | 通用约定 | 逻辑删除及审计 |
+
+复习历史按复习时间、ID 倒序索引。复习与错题自评在同一事务提交。相同 `request_id` 与有效载荷的重试返回原记录；同键不同内容返回 409，旧请求重试不会重新更新时间或自评。
+
+#### 3.12.4 历史回填与实时归档
+
+V7 `archive_wrong_questions(tenant_id, submission_id)` 与实时批改共用。仅归档有效且已批改的失分作答，保留原批改时间及原始来源，已关闭作业和被新版替代的题目版本仍可作为历史来源。实时批改在提交事务内校验归档数与失分题数一致，归档失败使整个评分事务回滚。V1–V6 保持原脚本内容。
+
 ## 4. 迁移脚本
 
 | 版本 | 文件 | 内容 |
@@ -526,6 +576,8 @@ SaaS 多租户的顶层隔离单元；平台级表，**不参与** MyBatis-Plus 
 | V3 | `sql/migration/V3__subject.sql` | 创建 `subject` 表、学段/年级/状态检查约束、租户内编码部分唯一索引、`(id, tenant_id)` 唯一约束与查询索引 |
 | V4 | `sql/migration/V4__knowledge_point.sql` | 创建 `knowledge_point` 表、树形自引用复合外键、租户内编码部分唯一索引、难度/排序/年级检查约束与树查询索引 |
 | V5 | `sql/migration/V5__question_bank.sql` | 为 `knowledge_point` 增加 `UNIQUE (id, subject_id, tenant_id)`；创建题库五表 `question`、`question_version`、`question_option`、`question_answer`、`question_knowledge_point`，含题型/状态/难度/年级/JSONB 检查约束、部分唯一索引（编码、单发布版本、版本内选项 key 与答案唯一、版本知识点唯一）与同租户/同科目复合外键 |
+| V6 | `sql/migration/V6__homework.sql` | 作业、题目关联、学生提交、逐题作答及学生账号绑定约束 |
+| V7 | `sql/migration/V7__wrong_book.sql` | 错题与复习记录、来源复合约束、历史回填与实时归档函数 |
 
 执行方式：`ai-tutor-web` 在 `process-resources` 阶段将 `sql/migration` 复制到 `target/classes/db/migration`，Spring Boot 启动时 Flyway 以 `classpath:db/migration` 为位置自动迁移；`validate-on-migrate=true` 校验脚本校验和。
 
@@ -577,15 +629,15 @@ Successfully applied 1 migration to schema "public", now at version v5
 
 ## 7. 后续表演进建议（第二阶段起）
 
-第二阶段每批业务表遵循同样约定（`tenant_id`、审计字段、`deleted`、部分唯一索引、`TIMESTAMPTZ`），候选如下（**除 `subject`、`knowledge_point` 已在 P0-2 创建、题库五表已在 P0-3 创建外，其余当前均未创建**，仅作规划参考）：
+第二阶段每批业务表遵循同样约定（`tenant_id`、审计字段、`deleted`、部分唯一索引、`TIMESTAMPTZ`），候选如下（列出已实现业务和后续规划）：
 
 | 业务域 | 候选表 | 关键关系 |
 | --- | --- | --- |
 | ~~科目~~（P0-2 已实现） | `subject` | `tenant_id`，学段与年级范围，租户内编码唯一 |
 | ~~知识点~~（P0-2 已实现） | `knowledge_point` | 树形 `parent_id`（仅层级），关联科目；**前置依赖表 `knowledge_point_prerequisite` 本次未实现，预留为后续独立迁移**，通过 `(knowledge_point_id, prerequisite_point_id, tenant_id)` 关联并约束同租户、同科目、不可自依赖，服务层需检测依赖环；P0-3 已注册题目引用 Guard 保护被题目引用的知识点 |
-| ~~题库~~（P0-3 已实现） | `question`、`question_version`、`question_option`、`question_answer`、`question_knowledge_point` | 五题型；题目逻辑主体 + 不可变内容版本 + 版本级选项/答案/知识点关联；答案与选项隔离；题目编码租户内未删除唯一；知识点删除保护已通过 `QuestionKnowledgePointReferenceGuard` 接入；题目删除保护通过 `QuestionReferenceGuard` 扩展点为作业模块预留 |
-| 作业 | `homework`、`homework_submission`、`homework_item` | 关联学生、题目、附件（MinIO 对象 key） |
-| 错题本 | `wrong_question`、`wrong_question_review` | 关联学生、题目、错因、复习记录 |
+| ~~题库~~（P0-3 已实现） | `question`、`question_version`、`question_option`、`question_answer`、`question_knowledge_point` | 五题型；题目逻辑主体 + 不可变内容版本 + 版本级选项/答案/知识点关联；答案与选项隔离；题目编码租户内未删除唯一；知识点删除保护已通过 `QuestionKnowledgePointReferenceGuard` 接入；题目删除保护通过 `QuestionReferenceGuard` 与作业引用实现 |
+| 作业（P0-4 已实现） | `homework`、`homework_question`、`homework_submission`、`homework_submission_answer` | 绑定原题目版本、学生提交及人工批改 |
+| 错题本（P0-5 已实现，集成验收待完成） | `wrong_question`、`wrong_question_review` | 关联原作答、题目版本、学生自评、错因与复习记录 |
 | 学习报告 | `learning_report`（或由聚合查询实时生成） | 周期、统计快照、AI 建议 |
 | AI | `ai_call_log`、`prompt_template` | 模型调用审计（脱敏、不存密钥） |
 | 文件 | `file_object` | 对象 key、大小、MIME、业务归属、`tenant_id` |
